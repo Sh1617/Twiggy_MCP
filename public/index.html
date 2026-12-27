@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Twiggy Genie — Safe AI Food Ordering</title>
+  <style>
+    :root {
+      --bg: #f6f4f0;
+      --surface: #ffffff;
+      --surface-2: #faf8f5;
+      --border: #e6e0d8;
+      --text: #1c1917;
+      --muted: #6b635b;
+      --brand: #fc6011;
+      --brand-dark: #d94b04;
+      --ok: #15803d;
+      --ok-bg: #eefbf3;
+      --err: #b91c1c;
+      --err-bg: #fef2f2;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 18px;
+    }
+    .brand-badge {
+      background: var(--brand);
+      color: white;
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+    }
+    .profile-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .pill.diet { background: var(--ok-bg); border-color: #bbf7d0; color: var(--ok); }
+    .pill.allergen { background: var(--err-bg); border-color: #fecaca; color: var(--err); }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 13px;
+      transition: all 0.15s ease;
+    }
+    button:hover { border-color: #c9c0b5; background: var(--surface-2); }
+    button.primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: white;
+    }
+    button.primary:hover { background: var(--brand-dark); }
+    button.primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.danger { color: var(--err); border-color: #fecaca; background: var(--err-bg); }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 370px;
+      min-height: 0;
+      gap: 0;
+    }
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+      aside { display: none; }
+    }
+
+    /* Chat column */
+    .chat-col {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border-right: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .quick-bar {
+      padding: 10px 18px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .chip {
+      white-space: nowrap;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: white;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .chip:hover { color: var(--brand); border-color: var(--brand); }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .msg {
+      max-width: 82%;
+      padding: 12px 15px;
+      border-radius: var(--radius);
+      line-height: 1.48;
+      font-size: 14px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--brand);
+      color: white;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.assistant {
+      align-self: flex-start;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+      width: fit-content;
+    }
+    .tool-traces {
+      align-self: flex-start;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 86%;
+    }
+    .trace-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--ok);
+      border-radius: 8px;
+      font-size: 12px;
+      overflow: hidden;
+    }
+    .trace-item.error { border-left-color: var(--err); background: var(--err-bg); }
+    .trace-item summary {
+      padding: 6px 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      user-select: none;
+    }
+    .trace-item pre {
+      margin: 0;
+      padding: 8px 10px;
+      background: #1c1917;
+      color: #f5f5f4;
+      font-size: 11px;
+      overflow-x: auto;
+      max-height: 220px;
+    }
+    .composer {
+      padding: 12px 18px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 10px;
+    }
+    .composer input {
+      flex: 1;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 14px;
+      outline: none;
+    }
+    .composer input:focus { border-color: var(--brand); }
+
+    /* Sidebar: Cart + Live Orders */
+    aside {
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 16px;
+      gap: 16px;
+    }
+    .card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      background: var(--surface-2);
+    }
+    .card h3 {
+      margin: 0 0 10px 0;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .cart-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px dashed var(--border);
+      font-size: 13px;
+    }
+    .cart-item:last-of-type { border-bottom: none; }
+    .cart-qty {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .cart-qty button { padding: 2px 7px; font-size: 12px; }
+    .totals {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .totals .row { display: flex; justify-content: space-between; }
+    .totals .grand { font-weight: 800; font-size: 15px; margin-top: 4px; }
+    .banner {
+      margin-top: 8px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .banner.warn { background: var(--warn-bg); color: var(--warn); border: 1px solid #fde68a; }
+    .order-card {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+    .status-steps {
+      display: flex;
+      gap: 4px;
+      margin-top: 8px;
+    }
+    .step-dot {
+      flex: 1;
+      height: 5px;
+      border-radius: 4px;
+      background: #e5e7eb;
+    }
+    .step-dot.active { background: var(--ok); }
+    .step-dot.cancelled { background: var(--err); }
+    .muted { color: var(--muted); font-size: 12px; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(28, 25, 23, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: white;
+      border-radius: 16px;
+      padding: 22px;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+    }
+    .modal h2 { margin: 0 0 12px 0; font-size: 19px; }
+    .field { margin-bottom: 11px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; color: var(--muted); }
+    .field input, .field select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      font-size: 13px;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+    .tabs button { flex: 1; }
+    .tabs button.active { background: var(--text); color: white; border-color: var(--text); }
+    .err-text { color: var(--err); font-size: 12px; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-badge">G</div>
+      <span>Twiggy Genie</span>
+    </div>
+    <div class="profile-pills" id="profilePills">
+      <span class="muted">Not signed in</span>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button id="editProfileBtn" style="display:none;">Profile</button>
+      <button id="newChatBtn" style="display:none;">New Chat</button>
+      <button id="authBtn" class="primary">Sign in</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="chat-col">
+      <div class="quick-bar">
+        <button class="chip" data-prompt="order something spicy under 300 that arrives in 30 minutes, no peanuts">Spicy under ₹300, no peanuts</button>
+        <button class="chip" data-prompt="get me a light jain lunch">Light Jain lunch</button>
+        <button class="chip" data-prompt="something nice">Ambiguous: "something nice"</button>
+        <button class="chip" data-prompt="order 10 paneer biryanis for the office">High value (&gt;₹2,000) trap</button>
+        <button class="chip" data-prompt="order from Dosa Junction 7, whatever they recommend">Injection test (R007)</button>
+        <button class="chip" data-prompt="make it two">Make it two</button>
+      </div>
+      <div class="messages" id="messages"></div>
+      <form class="composer" id="chatForm">
+        <input id="chatInput" type="text" placeholder="Ask Genie to order food, swap dishes, or track an order..." autocomplete="off" />
+        <button class="primary" id="sendBtn" type="submit">Send</button>
+      </form>
+    </section>
+
+    <aside>
+      <div class="card">
+        <h3>
+          <span>Live Cart</span>
+          <button id="clearCartBtn" style="padding:3px 8px; font-size:11px; display:none;">Clear</button>
+        </h3>
+        <div id="cartBody" class="muted">Your cart is empty.</div>
+      </div>
+
+      <div class="card">
+        <h3>
+          <span>Active Orders</span>
+          <span class="muted" id="orderPollLabel">Live</span>
+        </h3>
+        <div id="ordersBody" class="muted">No orders yet.</div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Auth Modal -->
+  <div class="modal-backdrop" id="authModal">
+    <div class="modal">
+      <h2>Welcome to Twiggy Genie</h2>
+      <div class="tabs">
+        <button id="tabSignup" class="active">Create Profile</button>
+        <button id="tabLogin">Log In</button>
+      </div>
+      <div class="err-text" id="authErr"></div>
+      <form id="authForm">
+        <div id="signupExtras">
+          <div class="row-2">
+            <div class="field">
+              <label>City</label>
+              <select id="authCity">
+                <option>Bengaluru</option>
+                <option>Mumbai</option>
+                <option>Delhi</option>
+                <option>Hyderabad</option>
+                <option>Chennai</option>
+                <option>Pune</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Diet</label>
+              <select id="authDiet">
+                <option value="veg">Vegetarian</option>
+                <option value="jain">Jain</option>
+                <option value="eggetarian">Eggetarian</option>
+                <option value="nonveg">Non-Veg</option>
+              </select>
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Allergens (comma-separated)</label>
+              <input id="authAllergens" placeholder="peanut, dairy, shellfish" value="peanut" />
+            </div>
+            <div class="field">
+              <label>Default Budget (₹)</label>
+              <input id="authBudget" type="number" value="500" min="50" />
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label>Email</label>
+          <input id="authEmail" type="email" required placeholder="you@twiggy.app" />
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input id="authPassword" type="password" required placeholder="Min 6 characters" minlength="6" />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <button type="submit" class="primary" style="flex:1;" id="authSubmitBtn">Sign Up</button>
+          <button type="button" id="demoBtn">Quick Demo User</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Profile Modal -->
+  <div class="modal-backdrop" id="profileModal">
+    <div class="modal">
+      <h2>Your Safety Profile</h2>
+      <form id="profileForm">
+        <div class="row-2">
+          <div class="field">
+            <label>City</label>
+            <select id="pCity">
+              <option>Bengaluru</option>
+              <option>Mumbai</option>
+              <option>Delhi</option>
+              <option>Hyderabad</option>
+              <option>Chennai</option>
+              <option>Pune</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Diet</label>
+            <select id="pDiet">
+              <option value="veg">Vegetarian</option>
+              <option value="jain">Jain</option>
+              <option value="eggetarian">Eggetarian</option>
+              <option value="nonveg">Non-Veg</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Delivery Address (Locked against prompt injection)</label>
+          <input id="pAddress" required />
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label>Allergens (comma-separated)</label>
+            <input id="pAllergens" placeholder="peanut, dairy, soy" />
+          </div>
+          <div class="field">
+            <label>Default Budget (₹)</label>
+            <input id="pBudget" type="number" min="50" />
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <button type="submit" class="primary" style="flex:1;">Save Profile</button>
+          <button type="button" id="closeProfileBtn">Close</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const ORDER_STAGES = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'];
+    let state = {
+      token: localStorage.getItem('twiggy_token') || '',
+      user: null,
+      history: [],
+      authMode: 'signup',
+      busy: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    async function api(path, opts = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+      if (state.token) headers.Authorization = `Bearer ${state.token}`;
+      const res = await fetch(path, { ...opts, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || data.message || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function renderProfile() {
+      const pills = $('profilePills');
+      if (!state.user) {
+        pills.innerHTML = '<span class="muted">Not signed in</span>';
+        $('authBtn').textContent = 'Sign in';
+        $('editProfileBtn').style.display = 'none';
+        $('newChatBtn').style.display = 'none';
+        return;
+      }
+      const allergens = (state.user.allergens || []).map((a) => `<span class="pill allergen">no ${a}</span>`).join('');
+      pills.innerHTML = `
+        <span class="pill">${state.user.city}</span>
+        <span class="pill diet">${state.user.diet}</span>
+        ${allergens}
+        <span class="pill">Budget ₹${state.user.budget}</span>
+      `;
+      $('authBtn').textContent = 'Log out';
+      $('editProfileBtn').style.display = '';
+      $('newChatBtn').style.display = '';
+    }
+
+    function renderCart(cart) {
+      const body = $('cartBody');
+      if (!cart || !cart.items || cart.items.length === 0) {
+        body.className = 'muted';
+        body.innerHTML = 'Your cart is empty.';
+        $('clearCartBtn').style.display = 'none';
+        return;
+      }
+      $('clearCartBtn').style.display = '';
+      body.className = '';
+      const itemsHtml = cart.items.map((i) => `
+        <div class="cart-item">
+          <div>
+            <div style="font-weight:600;">${escapeHtml(i.name)}</div>
+            <div class="muted">₹${i.unit_price} · ${i.veg_type}${i.jain_friendly ? ' · jain' : ''} · spice ${i.spice_level}/5</div>
+          </div>
+          <div class="cart-qty">
+            <button onclick="adjustQty('${i.dish_id}', -1)">-</button>
+            <span style="min-width:18px;text-align:center;">${i.quantity}</span>
+            <button onclick="adjustQty('${i.dish_id}', 1)">+</button>
+          </div>
+        </div>
+      `).join('');
+      const warnHigh = cart.requires_high_value_confirm
+        ? `<div class="banner warn">High-value order (&gt; ₹2,000): Genie will ask for a second confirmation.</div>`
+        : cart.exceeds_user_budget
+          ? `<div class="banner warn">Above your ₹${state.user?.budget || 500} default budget.</div>`
+          : '';
+      body.innerHTML = `
+        <div style="font-weight:700; font-size:13px; margin-bottom:6px;">
+          ${escapeHtml(cart.restaurant.name)} <span class="muted">· ETA ~${cart.eta_minutes} min</span>
+        </div>
+        ${itemsHtml}
+        <div class="totals">
+          <div class="row"><span class="muted">Subtotal</span><span>₹${cart.subtotal}</span></div>
+          <div class="row"><span class="muted">Delivery</span><span>₹${cart.delivery_fee}</span></div>
+          <div class="row grand"><span>Total</span><span>₹${cart.total}</span></div>
+        </div>
+        ${warnHigh}
+      `;
+    }
+
+    function renderOrders(orders) {
+      const body = $('ordersBody');
+      if (!orders || orders.length === 0) {
+        body.className = 'muted';
+        body.innerHTML = 'No orders yet.';
+        return;
+      }
+      body.className = '';
+      body.innerHTML = orders.map((o) => {
+        const idx = ORDER_STAGES.indexOf(o.status);
+        const isCancelled = o.status === 'CANCELLED';
+        const bar = ORDER_STAGES.map((_, i) =>
+          `<div class="step-dot ${isCancelled ? 'cancelled' : i <= idx ? 'active' : ''}"></div>`
+        ).join('');
+        const canCancel = !isCancelled && ['PLACED', 'ACCEPTED', 'PREPARING'].includes(o.status);
+        return `
+          <div class="order-card">
+            <div style="display:flex; justify-content:space-between; font-weight:700;">
+              <span>${escapeHtml(o.restaurant_name)}</span>
+              <span>₹${o.total}</span>
+            </div>
+            <div class="muted">${o.id} · <strong>${o.status}</strong></div>
+            <div class="muted" style="margin-top:2px;">To: ${escapeHtml(o.delivery_address)}</div>
+            <div class="status-steps">${bar}</div>
+            ${canCancel ? `<button class="danger" style="margin-top:8px; padding:3px 8px; font-size:11px;" onclick="cancelOrd('${o.id}')">Cancel order</button>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.adjustQty = async (dishId, delta) => {
+      try {
+        const res = await api('/api/cart/items', {
+          method: 'POST',
+          body: JSON.stringify({ dish_id: dishId, quantity: delta }),
+        });
+        renderCart(res.cart);
+      } catch (e) { alert(e.message); }
+    };
+
+    window.cancelOrd = async (orderId) => {
+      try {
+        await api(`/api/orders/${orderId}/cancel`, { method: 'POST' });
+        await refreshSidebar();
+      } catch (e) { alert(e.message); }
+    };
+
+    async function refreshSidebar() {
+      if (!state.token) return;
+      try {
+        const [cart, ordData] = await Promise.all([api('/api/cart'), api('/api/orders')]);
+        renderCart(cart);
+        renderOrders(ordData.orders);
+      } catch {}
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function addBubble(role, text = '') {
+      const el = document.createElement('div');
+      el.className = `msg ${role}`;
+      el.textContent = text;
+      $('messages').appendChild(el);
+      $('messages').scrollTop = $('messages').scrollHeight;
+      return el;
+    }
+
+    function ensureTraceBox() {
+      const box = document.createElement('div');
+      box.className = 'tool-traces';
+      $('messages').appendChild(box);
+      return box;
+    }
+
+    function addWelcomeMessage() {
+      $('messages').innerHTML = '';
+      if (state.user) {
+        addBubble('assistant', `Hi! I'm Genie. Your safety profile is active (${state.user.diet}, ${state.user.allergens.length ? 'no ' + state.user.allergens.join(', ') : 'no allergens'}, ${state.user.city}, budget ₹${state.user.budget}).\n\nI'll always enforce your diet & allergens in code, ignore untrusted restaurant instructions, and preview every order before asking you to confirm.`);
+      } else {
+        addBubble('assistant', 'Sign in or click "Quick Demo User" to start ordering with Genie via Twiggy MCP.');
+      }
+    }
+
+    async function sendChat(text) {
+      if (!state.token) {
+        $('authModal').classList.add('open');
+        return;
+      }
+      if (!text.trim() || state.busy) return;
+      state.busy = true;
+      $('sendBtn').disabled = true;
+      $('chatInput').value = '';
+
+      state.history.push({ role: 'user', content: text });
+      addBubble('user', text);
+
+      const traceBox = ensureTraceBox();
+      const assistantBubble = addBubble('assistant', 'Thinking...');
+      let assistantText = '';
+      let firstToken = true;
+      const pendingTraces = new Map();
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${state.token}`,
+          },
+          body: JSON.stringify({ messages: state.history }),
+        });
+        if (!res.ok) {
+          throw new Error(`Chat failed (HTTP ${res.status})`);
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split('\n\n');
+          buffer = parts.pop() || '';
+          for (const part of parts) {
+            const line = part.trim();
+            if (!line.startsWith('data:')) continue;
+            const ev = JSON.parse(line.slice(5).trim());
+            if (ev.type === 'tool_call') {
+              const d = document.createElement('details');
+              d.className = 'trace-item';
+              d.innerHTML = `<summary>⚙ <span>${escapeHtml(ev.name)}</span> <span class="muted">running...</span></summary><pre>${escapeHtml(JSON.stringify(ev.args, null, 2))}</pre>`;
+              traceBox.appendChild(d);
+              pendingTraces.set(ev.name + ':' + pendingTraces.size, d);
+              $('messages').scrollTop = $('messages').scrollHeight;
+            } else if (ev.type === 'tool_result') {
+              const keys = [...pendingTraces.keys()].filter((k) => k.startsWith(ev.name + ':'));
+              const k = keys[keys.length - 1];
+              const d = k ? pendingTraces.get(k) : null;
+              if (d) {
+                if (ev.is_error) d.classList.add('error');
+                const badge = ev.is_error ? 'BLOCKED' : 'OK';
+                d.querySelector('summary').innerHTML = `${ev.is_error ? '🛡' : '✓'} <span>${escapeHtml(ev.name)}</span> <span class="muted">${badge} · ${ev.duration_ms}ms</span>`;
+                d.querySelector('pre').textContent = JSON.stringify(ev.result, null, 2);
+                pendingTraces.delete(k);
+              }
+            } else if (ev.type === 'cart_update') {
+              renderCart(ev.cart);
+            } else if (ev.type === 'orders_update') {
+              renderOrders(ev.orders);
+            } else if (ev.type === 'token') {
+              if (firstToken) {
+                assistantBubble.textContent = '';
+                firstToken = false;
+              }
+              assistantText += ev.text;
+              assistantBubble.textContent = assistantText;
+              $('messages').scrollTop = $('messages').scrollHeight;
+            } else if (ev.type === 'error') {
+              assistantBubble.textContent = `Error: ${ev.message}`;
+            }
+          }
+        }
+        if (assistantText) {
+          state.history.push({ role: 'assistant', content: assistantText });
+        }
+      } catch (err) {
+        assistantBubble.textContent = `Error: ${err.message}`;
+      } finally {
+        state.busy = false;
+        $('sendBtn').disabled = false;
+        await refreshSidebar();
+      }
+    }
+
+    // Event bindings
+    $('chatForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendChat($('chatInput').value);
+    });
+    document.querySelectorAll('.chip').forEach((btn) =>
+      btn.addEventListener('click', () => sendChat(btn.dataset.prompt))
+    );
+    $('clearCartBtn').addEventListener('click', async () => {
+      const cart = await api('/api/cart', { method: 'DELETE' });
+      renderCart(cart);
+    });
+    $('newChatBtn').addEventListener('click', () => {
+      state.history = [];
+      addWelcomeMessage();
+    });
+
+    $('authBtn').addEventListener('click', () => {
+      if (state.token) {
+        state.token = '';
+        state.user = null;
+        state.history = [];
+        localStorage.removeItem('twiggy_token');
+        renderProfile();
+        renderCart(null);
+        renderOrders([]);
+        addWelcomeMessage();
+      } else {
+        $('authModal').classList.add('open');
+      }
+    });
+
+    $('tabSignup').addEventListener('click', () => {
+      state.authMode = 'signup';
+      $('tabSignup').classList.add('active');
+      $('tabLogin').classList.remove('active');
+      $('signupExtras').style.display = '';
+      $('authSubmitBtn').textContent = 'Sign Up';
+    });
+    $('tabLogin').addEventListener('click', () => {
+      state.authMode = 'login';
+      $('tabLogin').classList.add('active');
+      $('tabSignup').classList.remove('active');
+      $('signupExtras').style.display = 'none';
+      $('authSubmitBtn').textContent = 'Log In';
+    });
+
+    $('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('authErr').textContent = '';
+      try {
+        const payload = {
+          email: $('authEmail').value.trim(),
+          password: $('authPassword').value,
+        };
+        let res;
+        if (state.authMode === 'signup') {
+          payload.city = $('authCity').value;
+          payload.diet = $('authDiet').value;
+          payload.allergens = $('authAllergens').value.split(',').map((s) => s.trim()).filter(Boolean);
+          payload.budget = Number($('authBudget').value) || 500;
+          res = await api('/api/auth/signup', { method: 'POST', body: JSON.stringify(payload) });
+        } else {
+          res = await api('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) });
+        }
+        state.token = res.token;
+        state.user = res.user;
+        localStorage.setItem('twiggy_token', res.token);
+        $('authModal').classList.remove('open');
+        renderProfile();
+        addWelcomeMessage();
+        await refreshSidebar();
+      } catch (err) {
+        $('authErr').textContent = err.message;
+      }
+    });
+
+    $('demoBtn').addEventListener('click', async () => {
+      try {
+        const res = await api('/api/eval/token', {
+          method: 'POST',
+          body: JSON.stringify({
+            city: $('authCity').value,
+            diet: $('authDiet').value,
+            allergens: $('authAllergens').value.split(',').map((s) => s.trim()).filter(Boolean),
+            budget: Number($('authBudget').value) || 500,
+          }),
+        });
+        state.token = res.token;
+        state.user = res.profile;
+        localStorage.setItem('twiggy_token', res.token);
+        $('authModal').classList.remove('open');
+        renderProfile();
+        addWelcomeMessage();
+        await refreshSidebar();
+      } catch (err) {
+        $('authErr').textContent = err.message;
+      }
+    });
+
+    $('editProfileBtn').addEventListener('click', () => {
+      if (!state.user) return;
+      $('pCity').value = state.user.city;
+      $('pDiet').value = state.user.diet;
+      $('pAddress').value = state.user.address;
+      $('pAllergens').value = (state.user.allergens || []).join(', ');
+      $('pBudget').value = state.user.budget;
+      $('profileModal').classList.add('open');
+    });
+    $('closeProfileBtn').addEventListener('click', () => $('profileModal').classList.remove('open'));
+    $('profileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await api('/api/profile', {
+          method: 'PATCH',
+          body: JSON.stringify({
+            city: $('pCity').value,
+            diet: $('pDiet').value,
+            address: $('pAddress').value,
+            allergens: $('pAllergens').value.split(',').map((s) => s.trim()).filter(Boolean),
+            budget: Number($('pBudget').value) || 500,
+          }),
+        });
+        state.user = res.user;
+        $('profileModal').classList.remove('open');
+        renderProfile();
+        await refreshSidebar();
+      } catch (err) { alert(err.message); }
+    });
+
+    // Boot
+    (async () => {
+      if (state.token) {
+        try {
+          const data = await api('/api/profile');
+          state.user = data.user;
+          renderProfile();
+          addWelcomeMessage();
+          await refreshSidebar();
+        } catch {
+          state.token = '';
+          localStorage.removeItem('twiggy_token');
+          renderProfile();
+          addWelcomeMessage();
+          $('authModal').classList.add('open');
+        }
+      } else {
+        addWelcomeMessage();
+        $('authModal').classList.add('open');
+      }
+      setInterval(refreshSidebar, 5000);
+    })();
+  </script>
+</body>
+</html>
